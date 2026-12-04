@@ -1,0 +1,11 @@
+{
+  "id": "MultipleSaveGames",
+  "name": "Multiple Save Games",
+  "author": "nyo",
+  "description": "Name, manage and resume multiple save games on the same profile.",
+  "version": "1.1.0",
+  "has_pck": true,
+  "has_dll": true,
+  "affects_gameplay": false,
+  "dependencies": []
+}

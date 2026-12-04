@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GameRefs Condition="'$(GameRefs)' == ''">../../references</GameRefs>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="sts2" HintPath="$(GameRefs)/sts2.dll" Private="false"/>
+    <Reference Include="0Harmony" HintPath="$(GameRefs)/0Harmony.dll" Private="false"/>
+    <Reference Include="GodotSharp" HintPath="$(GameRefs)/GodotSharp.dll" Private="false"/>
+  </ItemGroup>
+</Project>

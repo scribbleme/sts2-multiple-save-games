@@ -1,0 +1,10 @@
+{
+  "id": "InGameSmoke",
+  "name": "Compatibility smoke",
+  "author": "Test",
+  "version": "1.0.0",
+  "has_pck": false,
+  "has_dll": true,
+  "affects_gameplay": false,
+  "dependencies": []
+}

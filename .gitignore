@@ -1,0 +1,25 @@
+# .NET and IDE
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.nupkg
+*.snupkg
+
+# Locally supplied game assemblies and references
+/references/*
+!/references/.gitkeep
+*.dll
+
+# Build and distribution output
+/dist/*
+!/dist/.gitkeep
+
+# Logs and diagnostic files
+*.log
+*.dmp
+
+# Private documentation and test data
+/docs/*
+AGENTS.md

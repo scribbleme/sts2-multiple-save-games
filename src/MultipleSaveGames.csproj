@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <GodotProjectDir>$(MSBuildProjectDirectory)</GodotProjectDir>
+    <Version>1.1.0</Version>
+    <Authors>nyo</Authors>
+    <Company>nyo</Company>
+    <Product>Multiple Save Games</Product>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GameRefs Condition="'$(GameRefs)' == ''">../references</GameRefs>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Godot.SourceGenerators" Version="4.5.1" PrivateAssets="all" />
+    <Reference Include="sts2" HintPath="$(GameRefs)/sts2.dll" Private="false"/>
+    <Reference Include="GodotSharp" HintPath="$(GameRefs)/GodotSharp.dll" Private="false"/>
+    <Reference Include="0Harmony" HintPath="$(GameRefs)/0Harmony.dll" Private="false"/>
+  </ItemGroup>
+</Project>
