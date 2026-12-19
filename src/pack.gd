@@ -14,9 +14,15 @@ func _initialize() -> void:
 	if pack.pck_start(args[1]) != OK:
 		quit(1)
 		return
-	for lang in DirAccess.get_directories_at(args[0].path_join("MultipleSaveGames/localization")):
-		var path := "MultipleSaveGames/localization/%s/main_menu_ui.json" % lang
-		if pack.add_file("res://" + path, args[0].path_join(path)) != OK:
+	var locales := args[0].path_join("localization")
+	var languages := DirAccess.get_directories_at(locales)
+	if languages.is_empty():
+		push_error("No localization directories found at " + locales)
+		quit(1)
+		return
+	for lang in languages:
+		var path := "%s/main_menu_ui.json" % lang
+		if pack.add_file("res://MultipleSaveGames/localization/" + path, locales.path_join(path)) != OK:
 			quit(1)
 			return
 	for filename in ["ArchivBG.png", "Dialog.png", "MenuPaper.png", "MenuSymbol.png"]:
