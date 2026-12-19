@@ -42,7 +42,7 @@ public static class Mod
                 InstallCore(api);
                 accepting = true;
                 Volatile.Write(ref bindings, api);
-                Console.WriteLine($"Multiple Save Games 1.1.0 active: {api.Choices.Count / 2} modes, {api.Portrait}, sts2 {typeof(SaveManager).Module.ModuleVersionId}");
+                Console.WriteLine($"Multiple Save Games {typeof(Mod).Assembly.GetName().Version} active: {api.Choices.Count / 2} modes, {api.Portrait}, sts2 {typeof(SaveManager).Module.ModuleVersionId}");
             }
             catch (Exception e)
             {

@@ -174,6 +174,9 @@ static void Run(string[] args)
     queuedA.SetCanceled();
     Require(InFlight() == 0, "cancelled write never drained");
     var api = mod.GetProperty("Api", all)!.GetValue(null)!;
+    if (expected == 5)
+        Require((bool)api.GetType().GetField("IndependentRunIdentity", all)!.GetValue(api)!,
+            "beta history writer preserves the independent import identity");
     var choices = (System.Collections.IDictionary)api.GetType().GetField("Choices", all)!.GetValue(api)!;
     Require(choices.Count == expected * 2, "mode patch count");
     foreach (System.Collections.DictionaryEntry e in choices)

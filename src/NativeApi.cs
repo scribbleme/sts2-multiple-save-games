@@ -84,8 +84,6 @@ internal sealed class NativeApi
     internal NativeApi()
     {
         ValidateBinaryReferences();
-        try { IndependentRunIdentity = CheckIndependentRunIdentity(); }
-        catch (Exception error) { Godot.GD.PushWarning("Import identity check: " + error.Message); }
         Field(typeof(NMultiplayerSubmenu), "_hostButton", typeof(NSubmenuButton));
         var button = typeof(NSubmenuButton);
         var labelMethod = SelectUsedMethod(typeof(NSingleplayerSubmenu), "_Ready", button,
@@ -165,7 +163,8 @@ internal sealed class NativeApi
 
         var soloAbandon = Body(Method(typeof(NMainMenu), "AbandonRun", typeof(void)));
         Require(soloAbandon.Any(i => i.LoadsField(ReadResult)), "solo abandon uses selected native read result");
-        ValidateAbandonOrder(soloAbandon, false);
+        var soloHistory = ValidateAbandonOrder(soloAbandon, false);
+        var hostHistory = ValidateAbandonOrder(Body(StateMachine(Abandon)), true);
         CheckRouting(SoloPath, false);
         CheckRouting(MultiPath, true);
         var queue = Body(StateMachine(QueuedSave));
@@ -176,6 +175,18 @@ internal sealed class NativeApi
             queue.Take(scheduled).Any(i => i.Calls(typeof(Task).GetMethod(nameof(Task.GetAwaiter))!)),
             "outer SaveRun queue and native write task");
         ValidateWriteRoles(tracked);
+
+        try
+        {
+            IndependentRunIdentity = CheckIndependentRunIdentity(soloHistory) &&
+                (soloHistory == hostHistory || CheckIndependentRunIdentity(hostHistory));
+            if (!IndependentRunIdentity)
+                Console.Error.WriteLine("Multiple Save Games import disabled: native history identity or run timer contract is unsupported.");
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine($"Multiple Save Games import disabled during native identity validation: {error}");
+        }
     }
 
     private void ValidateHostScreens(List<CodeInstruction> body, bool hasCustomFlag)
@@ -231,10 +242,9 @@ internal sealed class NativeApi
         }
     }
 
-    private static bool CheckIndependentRunIdentity()
+    private static bool CheckIndependentRunIdentity(MethodInfo historyWriter)
     {
-        var create = Body(Find(typeof(RunHistoryUtilities), "CreateRunHistoryEntry", typeof(void), true,
-            typeof(SerializableRun), typeof(bool), typeof(bool), typeof(PlatformType))!);
+        var create = Body(historyWriter);
         var start = typeof(SerializableRun).GetProperty(nameof(SerializableRun.StartTime))!;
         int index = create.FindIndex(i => i.Calls(start.GetMethod!));
         var history = typeof(RunHistory).GetProperty(nameof(RunHistory.StartTime))!;
@@ -278,24 +288,39 @@ internal sealed class NativeApi
             "async write selects the matching solo or host path");
     }
 
-    internal static void ValidateAbandonOrder(List<CodeInstruction> body, bool multi)
+    internal static MethodInfo ValidateAbandonOrder(List<CodeInstruction> body, bool multi)
     {
         var progress = typeof(SaveManager).GetMethod("UpdateProgressWithRunData", Declared | BindingFlags.Instance, null,
             [typeof(SerializableRun), typeof(bool)], null) ?? throw new MissingMethodException("UpdateProgressWithRunData");
-        var history = Find(typeof(RunHistoryUtilities), "CreateRunHistoryEntry", typeof(void), true,
-            typeof(SerializableRun), typeof(bool), typeof(bool), typeof(PlatformType))!;
+        Require(progress.ReturnType == typeof(void) ||
+            (progress.ReturnType.Assembly == typeof(SaveManager).Assembly &&
+             progress.ReturnType.FullName == "MegaCrit.Sts2.Core.Entities.Save.PostRunProgressUpdateResult"),
+            "native progress update return type");
+        var historyType = typeof(RunHistoryUtilities);
+        var legacyHistory = Find(historyType, "CreateRunHistoryEntry", typeof(void), true,
+            typeof(SerializableRun), typeof(bool), typeof(bool), typeof(PlatformType));
+        var dreadHistory = Find(historyType, "CreateRunHistoryEntry", typeof(void), true,
+            typeof(SerializableRun), typeof(bool), typeof(bool), typeof(int), typeof(PlatformType));
+        var history = body
+            .Select((instruction, index) => (instruction, index))
+            .Where(item => (legacyHistory != null && item.instruction.Calls(legacyHistory)) ||
+                           (dreadHistory != null && item.instruction.Calls(dreadHistory)))
+            .ToArray();
         var delete = Method(typeof(SaveManager), multi ? "DeleteCurrentMultiplayerRun" : "DeleteCurrentRun", typeof(void));
         int commit = body.FindIndex(i => i.Calls(progress));
-        Require(commit >= 0 && body.Count(i => i.Calls(progress)) == 1 && history != null &&
-            body.Count(i => i.Calls(history)) == 1 && body.FindIndex(i => i.Calls(history)) > commit &&
-            body.Count(i => i.Calls(delete)) == 1 && body.FindIndex(i => i.Calls(delete)) > body.FindIndex(i => i.Calls(history)),
-            "ordered native progress, history and abandon deletion");
+        string role = multi ? "host" : "solo";
+        Require(history.Length == 1, $"{role} abandon calls exactly one supported CreateRunHistoryEntry overload");
+        Require(commit >= 0 && body.Count(i => i.Calls(progress)) == 1 && history[0].index > commit &&
+            body.Count(i => i.Calls(delete)) == 1 && body.FindIndex(i => i.Calls(delete)) > history[0].index,
+            $"{role} abandon updates native progress and history before deletion");
         if (multi)
         {
             var load = Method(typeof(SaveManager), "LoadAndCanonicalizeMultiplayerRunSave",
                 typeof(ReadSaveResult<SerializableRun>), typeof(ulong));
-            Require(body.FindIndex(i => i.Calls(load)) < commit, "MP canonical load precedes progress");
+            int loadIndex = body.FindIndex(i => i.Calls(load));
+            Require(loadIndex >= 0 && loadIndex < commit, "MP canonical load precedes progress");
         }
+        return (MethodInfo)history[0].instruction.operand;
     }
 
     internal Task StartHost(SetupChoice choice, Control overlay, NSubmenuStack stack) => host(choice, overlay, stack);

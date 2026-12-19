@@ -23,6 +23,7 @@ foreach ($case in @(
     @{Mutation='mode'; Symbol='unused'; Expected='0'},
     @{Mutation='dispatch'; Symbol='unused'; Expected='0'},
     @{Mutation='missing'; Symbol='OnStandardPressed'; Expected='0'},
+    @{Mutation='missing'; Symbol='CreateRunHistoryEntry'; Expected='0'},
     @{Mutation='missing'; Symbol='OnEnded'; Expected='5:0'}
 )) {
     $fixture = Join-Path ([IO.Path]::GetTempPath()) ('msg-contract-' + [guid]::NewGuid().ToString('N'))

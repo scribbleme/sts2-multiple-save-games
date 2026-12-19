@@ -70,6 +70,8 @@ Copy-Item .\src\MultipleSaveGames.json $stage
 if ($LASTEXITCODE -ne 0) { throw 'PCK-Build fehlgeschlagen' }
 ```
 
+Das Ressourcenpaket enthält die Übersetzungen aus `src/localization/`.
+
 ### Build-Ergebnis
 
 Die vollständige Mod befindet sich anschließend unter `dist/MultipleSaveGames/`.
@@ -87,6 +89,13 @@ dist/
 Die SHA-256-Prüfsummen der veröffentlichten Mod-Dateien werden zusammen mit den jeweiligen [Releases](https://github.com/scribbleme/sts2-multiple-save-games/releases) bereitgestellt.
 
 ### Prüfsummen berechnen
+
+Öffne das Steam-Verzeichnis der Mod:\
+Drücke Win + R, füge den folgenden Pfad ein und bestätige mit Enter:
+
+`%ProgramFiles(x86)%\Steam\steamapps\workshop\content\2868840\3845525178`
+
+Wenn du einen anderen Speicherort für Steam verwendest, öffne stattdessen das entsprechenden Verzeichnis `steamapps/workshop/content/2868840/3845525178`.
 
 ```powershell
 Get-FileHash .\MultipleSaveGames.dll -Algorithm SHA256

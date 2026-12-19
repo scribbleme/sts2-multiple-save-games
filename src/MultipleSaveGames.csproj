@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net9.0</TargetFramework>
     <GodotProjectDir>$(MSBuildProjectDirectory)</GodotProjectDir>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Authors>nyo</Authors>
     <Company>nyo</Company>
     <Product>Multiple Save Games</Product>
