@@ -8,29 +8,6 @@ Eine Mod für Slay the Spire 2 zur Verwaltung mehrerer unabhängiger Spielständ
 
 Dieses Repository dient der Transparenz und ermöglicht die eigenständige Kompilierung, Überprüfung und Weiterentwicklung der Mod.
 
-## Spielstandnamen im Entwicklungsstand
-
-Beim ersten neuen Solo- oder Host-Run wählst du **Manuell** (leeres Feld), **Namensvorschlag** (änderbar) oder **Automatisch** (künftig ohne Dialog). Den ersten Namen kannst du immer bearbeiten. Starten speichert die Wahl auch dann, wenn du später die Charakterauswahl verlässt. Abbrechen lässt die Wahl offen. Umbenennen öffnet immer den Dialog. Zufall bevorzugt freie Namen der aktuellen Sprache und Run-Art.
-
-Der erste Namensdialog erstellt zwei lokale Dateien unter `user://MultipleSaveGames/`. Unter Windows entsprach das im Offline-Test der Public Beta `%APPDATA%\SlayTheSpire2\MultipleSaveGames\`. Der physische Main-Pfad ist ungeprüft. Die Dateien bleiben bei Mod-Updates erhalten und gelten profilübergreifend, gegebenenfalls für mehrere Steam-Konten desselben Betriebssystembenutzers. Die Mod synchronisiert sie nicht.
-
-Ändere `settings.json` zwischen zwei Dialogen. Lass `schemaVersion` auf 1. Für `namingMode` sind `"manual"`, `"suggested"`, `"automatic"` und für die erneute Einrichtung `null` ohne Anführungszeichen möglich. Bei ungültigen Einstellungen bleibt die Datei unverändert und die manuelle Eingabe mit Standardnamen verfügbar.
-
-```json
-{"schemaVersion":1,"namingMode":null,"namePool":"combined"}
-```
-
-`default` nutzt 216 lokalisierte Namen und für Hosts 20 weitere. `combined` ergänzt eigene Namen. `custom` verwendet ausschließlich eigene Namen und bei leerer oder unlesbarer Liste die Standardnamen. Bearbeite `custom_save_names.txt` für alle Sprachen und beide Run-Arten.
-
-```text
-# Ein Name pro Zeile
-Noch eine Chance
-Letzter Zug
-```
-
-Speichere die Liste als UTF-8 mit oder ohne BOM oder UTF-16 LE/BE mit BOM. Leerzeilen und Zeilen mit führendem # werden ignoriert. Nach Entfernen äußerer Leerzeichen gelten 1–48 UTF-16-Codeeinheiten ohne Steuerzeichen. Exakte Duplikate zählen einmal.
-
-**Rückkehr zu älteren Modversionen** — Diese erkennen neu angelegte Slots mit mehr als 24 Einheiten im ursprünglichen Namen nicht und können lange Umbenennungen ignorieren. Umbenennen ändert den Dateinamen nicht. Bestehende Slots werden nicht migriert.
 
 ## Build
 
