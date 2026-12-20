@@ -8,29 +8,6 @@ A mod for Slay the Spire 2 that allows you to manage multiple independent save g
 
 This repository provides transparency and enables independent compilation, verification, and further development of the mod.
 
-## Save names (development build)
-
-When starting a new solo or hosted run, choose **Manual** (blank field), **Name suggestion** (editable) or **Automatic** (skip the dialog on future starts). You can edit the first name in all three modes. Start confirms the preference even if you leave character selection later. Cancel leaves it unset. Rename always opens the editor. Random chooses from the current language and run type, preferring unused names.
-
-The first naming dialog creates two local files in `user://MultipleSaveGames/`. On Windows Public Beta the offline test resolved this to `%APPDATA%\SlayTheSpire2\MultipleSaveGames\`. The files survive mod updates and apply across profiles and potentially multiple Steam accounts on the same OS account. The mod does not sync them. Main's physical path is unverified.
-
-Edit `settings.json` between dialogs. Keep `schemaVersion` at 1. Set `namingMode` to `"manual"`, `"suggested"`, `"automatic"` or JSON `null` to repeat setup. Invalid settings stay untouched and use manual entry with default names.
-
-```json
-{"schemaVersion":1,"namingMode":null,"namePool":"combined"}
-```
-
-`default` uses 216 localized names plus 20 more for hosts. `combined` adds your own. `custom` uses only your list, falling back to defaults if unavailable or empty. Edit `custom_save_names.txt` for all languages and both run types.
-
-```text
-# One name per line
-Another chance
-Last train
-```
-
-Use UTF-8 with or without BOM, or UTF-16 LE/BE with BOM. Blank lines and lines starting with # after trimming are ignored. Names must have 1–48 UTF-16 code units after trimming and no control characters. Exact duplicates count once.
-
-**Downgrades** — Older mods cannot discover slots created with names over 24 units and may ignore long rename aliases. Renaming never changes the underlying filename. Existing slots are not migrated.
 
 ## Build
 
