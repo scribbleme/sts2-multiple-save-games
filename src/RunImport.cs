@@ -203,7 +203,7 @@ internal static class RunImport
                 string sourceAlias = RunFiles.Alias(dir,slot)!;
                 byte[]? alias = RunFiles.Missing(sourceAlias) ? null : File.ReadAllBytes(sourceAlias);
                 RunFiles.Decode(slot.File,solo,out var title);
-                string encoded = title == null ? "0" : Convert.ToHexString(Encoding.UTF8.GetBytes(title));
+                string encoded = title == null ? "0" : RunFiles.EncodeTitle(title);
                 string targetName = (solo ? Solo : Multi) + id + "_" + encoded + ".save";
                 long? existingStart = recoverHost ? sourceTime : null;
                 string? conflict = null;

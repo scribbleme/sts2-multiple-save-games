@@ -51,6 +51,73 @@ internal static class Ui
         return style;
     }
 
+    internal static Button Radio(string title, string description, ButtonGroup group, bool selected, Action choose)
+    {
+        var radio = new Button
+        {
+            Flat = true, ToggleMode = true, ButtonGroup = group, ButtonPressed = selected,
+            FocusMode = Control.FocusModeEnum.All, MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+            AccessibilityName = title, TooltipText = description
+        };
+        var focus = Style("00000000", "ffe466");
+        focus.DrawCenter = false;
+        radio.AddThemeStyleboxOverride("focus", focus);
+        var heading = Box(radio, Label(title, 23, selected ? Gold : Cream), 58, 4, 859, 29);
+        var hint = Box(radio, Label(description, 18, Cream), 58, 33, 859, 35);
+        hint.VerticalAlignment = VerticalAlignment.Top;
+        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        radio.Draw += () =>
+        {
+            var center = new Vector2(26, 32);
+            Color rim = radio.Disabled ? Muted : radio.ButtonPressed || radio.IsHovered() ? Gold : Cream;
+            radio.DrawArc(center, 12, 0, Mathf.Tau, 48, rim, 2, true);
+            if (radio.ButtonPressed) radio.DrawCircle(center, 6, rim, antialiased: true);
+        };
+        radio.Toggled += active => heading.AddThemeColorOverride("font_color", active ? Gold : Cream);
+        radio.Pressed += choose;
+        return radio;
+    }
+
+    private static Texture2D? dieIcon;
+
+    internal static Button DiceButton(string description, Action roll)
+    {
+        if (dieIcon == null)
+        {
+            using var image = new Image();
+            image.LoadSvgFromString("""
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+                  <path fill="#f8dfa3" d="M16 3 28 9 16 15 4 9Z"/>
+                  <path fill="#e5b75e" d="M4 9 16 15V29L4 23Z"/>
+                  <path fill="#b98438" d="M16 15 28 9V23L16 29Z"/>
+                  <path fill="none" stroke="#f8dfa3" stroke-linejoin="round" d="M16 3 28 9V23L16 29 4 23V9Z"/>
+                  <g fill="#283434">
+                    <circle cx="12" cy="8" r="1.25"/><circle cx="20" cy="10" r="1.25"/>
+                    <circle cx="10" cy="19" r="1.6"/>
+                    <circle cx="20" cy="17" r="1.3"/><circle cx="22" cy="19.5" r="1.3"/><circle cx="24" cy="22" r="1.3"/>
+                  </g>
+                </svg>
+                """, 2);
+            dieIcon = ImageTexture.CreateFromImage(image);
+        }
+        var button = new Button
+        {
+            Icon = dieIcon, IconAlignment = HorizontalAlignment.Center,
+            FocusMode = Control.FocusModeEnum.All, MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+            TooltipText = description, AccessibilityName = description
+        };
+        button.AddThemeConstantOverride("icon_max_width", 32);
+        button.AddThemeStyleboxOverride("normal", Style("17272c", "ac8b54"));
+        button.AddThemeStyleboxOverride("hover", Style("365a5e", "ffe466"));
+        button.AddThemeStyleboxOverride("pressed", Style("18353b", "f7ce65"));
+        button.AddThemeStyleboxOverride("disabled", Style("232e30", "56696a"));
+        var focus = Style("00000000", "ffe466", 3);
+        focus.DrawCenter = false;
+        button.AddThemeStyleboxOverride("focus", focus);
+        button.Pressed += roll;
+        return button;
+    }
+
     internal static Button Button(string text, Action click, bool primary = false)
     {
         var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.All, MouseDefaultCursorShape = Control.CursorShape.PointingHand };

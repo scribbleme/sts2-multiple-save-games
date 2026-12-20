@@ -10,6 +10,9 @@ internal sealed class Picker
 {
     private readonly ArchiveScreen surface;
     private readonly Control canvas = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Func<Slot?, Naming> loadNames;
+    private readonly List<Button> namingButtons = [];
+    private Naming? automatic;
     private LineEdit? nameField;
     internal Control PreferredFocus => overlay.Visible ? (Control?)nameField ?? submit ?? create
         : selected != null && choices.TryGetValue(selected.File, out var choice) ? choice : create;
@@ -40,11 +43,12 @@ internal sealed class Picker
     private bool busy, finished;
 
     internal Picker(ArchiveScreen parent, Font font, Func<string, string> tr, CultureInfo culture, Func<Slot[]> list,
-        Func<Slot, PlayerView[]> resolve, Func<Operation, Slot?, string?, Task<bool>> execute, Action closed, Action chooseMode, Func<bool>? saving = null,
+        Func<Slot, PlayerView[]> resolve, Func<Operation, Slot?, string?, Task<bool>> execute, Action closed, Action chooseMode, Func<Slot?, Naming> loadNames, Func<bool>? saving = null,
         Action? openKeyboard = null, Action? closeKeyboard = null, Func<(int Imported, int Conflicts)>? copyRuns = null)
     {
         this.tr = tr; this.culture = culture; this.list = list; this.resolve = resolve; this.execute = execute; this.closed = closed;
         this.copyRuns = copyRuns;
+        this.loadNames = loadNames;
         this.saving = saving ?? (() => false);
         this.openKeyboard = openKeyboard; this.closeKeyboard = closeKeyboard;
         surface = parent;
@@ -125,7 +129,14 @@ internal sealed class Picker
     internal void ShowStartPrompt()
     {
         startPrompt = true;
-        NameDialog(false);
+        var names = loadNames(null);
+        if (names.Mode == "automatic" && names.Pick() is { } name)
+        {
+            automatic = names;
+            page.Hide();
+            Run(Operation.Start, name);
+        }
+        else NameDialog(false, names);
     }
 
     internal void Show()
@@ -146,6 +157,7 @@ internal sealed class Picker
     {
         if (finished || !surface.IsVisibleInTree()) return;
         bool disabled = saving() || busy;
+        foreach (var button in namingButtons) button.Disabled = disabled;
         back.Disabled = busy;
         create.Disabled = disabled;
         if (import != null) import.Disabled = disabled;
@@ -240,6 +252,7 @@ internal sealed class Picker
         if (selected is not { } slot) return;
         var title = Ui.Box(preview, Ui.Label(Title(slot), 34, Ui.Cream), 0, 0, 465, 54);
         title.TooltipText = Title(slot);
+        title.MouseFilter = Control.MouseFilterEnum.Pass;
         var p = slot.Data;
         string mode = p?.Mode?.ToLowerInvariant() switch
         {
@@ -318,32 +331,88 @@ internal sealed class Picker
         cancel.GrabFocus();
     }
 
-    private void NameDialog(bool editing)
+    private void NameDialog(bool editing, Naming? snapshot = null, string? retry = null, string? failure = null)
     {
-        if (busy || (editing && selected == null)) return;
+        if (finished || busy && retry == null || editing && selected == null) return;
+        var names = snapshot ?? loadNames(selected);
+        bool setup = !editing && names.Mode == null;
+        string mode = names.Mode ?? "manual";
         returnFocus = editing ? rename : create;
         page.Hide(); overlay.Show(); Ui.Clear(overlay);
-        
-        Ui.Box(overlay, Ui.ArtRect(Ui.Texture("Dialog")), 76, 103, 1128, 418);
-        Ui.Box(overlay, Ui.Label(tr(editing ? "renameTitle" : "new"), 32, Ui.Cream), 170, 178, 938, 48);
-        Ui.Box(overlay, Ui.Label(tr("name"), 19, Ui.Muted), 172, 236, 934, 29);
-        string initial = editing ? Title(selected!) : "";
-        var field = Ui.Box(overlay, new LineEdit { MaxLength = Math.Max(24, initial.Length), Text = initial }, 172, 269, 938, 51);
+        namingButtons.Clear();
+        int offset = setup ? 180 : 0;
+        var texture = Ui.Texture("Dialog");
+        if (setup)
+        {
+            // Keep the original horizontal scale and protect both notches and transparent gutters.
+            float scale = 1128f / texture.GetWidth();
+            Ui.Box(overlay, new NinePatchRect
+            {
+                Texture = texture, PatchMarginTop = 165, PatchMarginBottom = 165,
+                PatchMarginLeft = 225, PatchMarginRight = 225, Scale = Vector2.One * scale,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            }, 76, 0, texture.GetWidth(), 720 / scale);
+        }
+        else Ui.Box(overlay, Ui.ArtRect(texture), 76, 103, 1128, 418);
+        Ui.Box(overlay, Ui.Label(tr(editing ? "renameTitle" : "new"), 32, Ui.Cream), 170, setup ? 98 : 190, 938, 48);
+        Ui.Box(overlay, Ui.Label(tr("name"), 19, Ui.Muted), 172, 236 + offset, 934, 29);
+        string initial = editing ? Title(selected!) : retry ?? (mode == "suggested" ? names.Pick() ?? "" : "");
+        var field = Ui.Box(overlay, new LineEdit { MaxLength = Math.Max(RunFiles.MaxNameLength, initial.Length), Text = initial }, 172, 269 + offset, 872, 51);
         nameField = field;
         field.AddThemeFontSizeOverride("font_size", 22);
         field.AddThemeStyleboxOverride("normal", Ui.Style("17272c", "657471"));
         field.AddThemeStyleboxOverride("focus", Ui.Style("17272c", "ffe466"));
-        var error = Ui.Box(overlay, Ui.Label("", 18, Ui.Gold), 172, 322, 938, 30);
+        var error = Ui.Box(overlay, Ui.Label(failure ?? "", 18, Ui.Gold), 172, 322 + offset, 938, 30);
+        void Change(string? choice)
+        {
+            if (busy || finished || saving() || choice == mode) return;
+            if (choice != null) mode = choice;
+            field.Text = choice == "manual" ? "" : names.Pick(field.Text) ?? field.Text;
+            field.CaretColumn = field.Text.Length;
+            error.Text = "";
+        }
+        if (setup)
+        {
+            var question = Ui.Box(overlay, Ui.Label(tr("naming"), 21, Ui.Gold), 172, 140, 938, 55);
+            question.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            var group = new ButtonGroup();
+            int y = 201;
+            foreach (string key in new[] { "manual", "suggested", "automatic" })
+            {
+                var option = Ui.Box(overlay, Ui.Radio(tr(key), tr(key + "Hint"), group, key == mode, () => Change(key)),
+                    172, y, 938, 68);
+                if (namingButtons.LastOrDefault() is { } previous)
+                {
+                    previous.FocusNeighborBottom = previous.GetPathTo(option);
+                    option.FocusNeighborTop = option.GetPathTo(previous);
+                }
+                namingButtons.Add(option);
+                y += 70;
+            }
+            field.FocusNeighborTop = field.GetPathTo(namingButtons[^1]);
+            namingButtons[^1].FocusNeighborBottom = namingButtons[^1].GetPathTo(field);
+            foreach (var option in namingButtons) option.FocusNeighborRight = option.GetPathTo(field);
+        }
+        var roll = Ui.Box(overlay, Ui.DiceButton(tr("randomHint"), () => Change(null)), 1056, 269 + offset, 54, 51);
+        roll.Disabled = names.Names.Length == 0;
+        if (!roll.Disabled) namingButtons.Add(roll);
+        if (!roll.Disabled)
+        {
+            field.FocusNeighborRight = field.GetPathTo(roll);
+            roll.FocusNeighborLeft = roll.GetPathTo(field);
+        }
         void Submit()
         {
+            if (busy || finished || saving()) return;
             if (editing && field.Text == initial) { CancelDialog(); return; }
             string name;
             try { name = RunFiles.Validate(field.Text); }
             catch (ArgumentException e) { error.Text = tr(e.Message); field.GrabFocus(); return; }
+            if (setup) names.Confirm(mode);
             Run(editing ? Operation.Rename : Operation.Start, name, error);
         }
-        Ui.Box(overlay, Ui.Button(tr("cancel"), CancelDialog), 172, 365, 181, 50);
-        submit = Ui.Box(overlay, Ui.Button(tr(editing ? "save" : "start"), Submit, true), 929, 365, 181, 50);
+        Ui.Box(overlay, Ui.Button(tr("cancel"), CancelDialog), 172, 365 + offset, 181, 50);
+        submit = Ui.Box(overlay, Ui.Button(tr(editing ? "save" : "start"), Submit, true), 929, 365 + offset, 181, 50);
         field.TextSubmitted += _ => submit?.GrabFocus();
         field.TextChanged += _ => error.Text = "";
         if (field.IsVisibleInTree()) field.GrabFocus(); if (editing) field.SelectAll();
@@ -360,7 +429,7 @@ internal sealed class Picker
     {
         if (busy) return;
         if (startPrompt) { Close(); return; }
-        DismissKeyboard(); nameField = null; submit = null; overlay.Hide(); Ui.Clear(overlay); page.Show();
+        DismissKeyboard(); namingButtons.Clear(); nameField = null; submit = null; overlay.Hide(); Ui.Clear(overlay); page.Show();
         if (returnFocus is { } trigger) surface.RestoreFocus(trigger);
     }
 
@@ -376,7 +445,7 @@ internal sealed class Picker
             bool leave = await execute(operation, slot, name);
             if (leave) { Close(); return; }
             if (!GodotObject.IsInstanceValid(surface) || !surface.IsVisibleInTree()) return;
-            nameField = null; submit = null; overlay.Hide(); page.Show(); Ui.Clear(overlay);
+            namingButtons.Clear(); nameField = null; submit = null; overlay.Hide(); page.Show(); Ui.Clear(overlay);
             Reload(slot?.File);
         }
         catch (Exception e)
@@ -385,7 +454,12 @@ internal sealed class Picker
             GD.PushWarning(e.GetBaseException().Message);
             string key = e is SaveBusyException ? "saving" : operation switch
             { Operation.Start => "startError", Operation.Resume => "loadError", Operation.GiveUp => "giveUpError", _ => "renameError" };
-            if (fieldError != null) { fieldError.Text = tr(key); nameField?.GrabFocus(); }
+            if (automatic is { } snapshot && operation == Operation.Start)
+            {
+                automatic = null;
+                NameDialog(false, snapshot, name, tr(key));
+            }
+            else if (fieldError != null) { fieldError.Text = tr(key); nameField?.GrabFocus(); }
             else { Fail(key); PreferredFocus.GrabFocus(); }
         }
         finally { busy = false; if (!finished && GodotObject.IsInstanceValid(surface)) UpdateAvailability(); }

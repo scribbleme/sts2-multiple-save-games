@@ -320,6 +320,26 @@ public static class Mod
                     return RunImport.Copy(dir, solo, RunFormat.Current(), Validate, HasHistory, ReadRemote,
                         message => GD.PushWarning(message), recoverHost, RunFormat.MigrateForComparison);
                 }
+            Naming Names(Slot? editing)
+            {
+                HashSet<string> used = new(StringComparer.Ordinal);
+                foreach (bool single in new[] { true, false })
+                {
+                    try
+                    {
+                        CheckProfile(profile, dir);
+                        foreach (var slot in RunFiles.Discover(dir, single, RunFormat.Current()))
+                            if (slot.File != editing?.File)
+                                used.Add((slot.Name ?? Text(single ? "solo.original" : "original")).Trim());
+                    }
+                    catch (Exception) { /* Best effort only. Execute checks identity again. */ }
+                }
+                string path;
+                try { path = ProjectSettings.GlobalizePath("user://MultipleSaveGames"); }
+                catch (Exception) { path = ""; }
+                return new NamingFiles(Path.IsPathFullyQualified(path) ? path : "", message => GD.PushWarning(message))
+                    .Load(LocManager.Instance.Language, solo, used);
+            }
             screen.Picker = new Picker(screen, font, key => Text(solo && key is ("empty" or "original" or "players") ? "solo." + key : key),
                 LocManager.Instance.CultureInfo, () =>
                 {
@@ -332,10 +352,9 @@ public static class Mod
                 },
                 slot => Players(slot, solo), (op, slot, name) => screen.Perform(menu, op,
                     () => Execute(menu, profile, dir, op, slot, name, startMode)), screen.Leave, SelectMode,
-                Busy,
+                Names, Busy,
                 PlatformUtil.PrimaryPlatform == PlatformType.Steam ? PlatformUtil.OpenVirtualKeyboard : null,
                 PlatformUtil.CloseVirtualKeyboard, importAvailable ? () => CopyRuns(false) : null);
-            if (startMode != null) screen.Picker.ShowStartPrompt();
             stack.Push(screen);
             if (startMode == null && !solo && importAvailable)
             {
@@ -346,7 +365,12 @@ public static class Mod
                 catch (Exception error) { GD.PushWarning("Hosted run recovery: " + error.Message); }
             }
             if (startMode == null) screen.Picker.Show();
-            else screen.Picker.PreferredFocus.GrabFocus();
+            else if (stack.Peek() == screen && !screen.IsQueuedForDeletion())
+            {
+                if (NModalContainer.Instance?.OpenModal != null || Busy()) { screen.Leave(); return; }
+                CheckProfile(profile, dir);
+                screen.Picker.ShowStartPrompt();
+            }
         }
         catch (Exception e)
         {

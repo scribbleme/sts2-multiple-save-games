@@ -11,6 +11,7 @@
     <GameRefs Condition="'$(GameRefs)' == ''">../references</GameRefs>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Resources/SaveNames/*.txt" LogicalName="SaveNames.%(Filename)%(Extension)" />
     <PackageReference Include="Godot.SourceGenerators" Version="4.5.1" PrivateAssets="all" />
     <Reference Include="sts2" HintPath="$(GameRefs)/sts2.dll" Private="false"/>
     <Reference Include="GodotSharp" HintPath="$(GameRefs)/GodotSharp.dll" Private="false"/>
