@@ -17,16 +17,30 @@ internal static class RunFiles
     private const string Prefix = "MultipleSaveGames_";
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
+    private const int LegacyLimit = 24;
+    internal const int MaxNameLength = 48;
+    private static readonly UnicodeEncoding Utf16 = new(false, false, true);
     internal static string Validate(string text)
     {
         string name = text.Trim();
         if (name.Length == 0) throw new ArgumentException("nameEmpty");
-        if (name.Length > 24 || name.Any(char.IsControl)) throw new ArgumentException("nameInvalid");
+        if (name.Length > MaxNameLength || name.Any(char.IsControl)) throw new ArgumentException("nameInvalid");
+        try { Utf8.GetByteCount(name); }
+        catch (EncoderFallbackException) { throw new ArgumentException("nameInvalid"); }
         return name;
     }
 
+    // Long titles need at most 129 ASCII characters, below the old 144-character
+    // worst case. Neither the marker nor the alphabet can split the slot on '_'.
+    internal static string EncodeTitle(string text)
+    {
+        string name = Validate(text);
+        if (name.Length <= LegacyLimit) return Convert.ToHexString(Utf8.GetBytes(name));
+        return "~" + Convert.ToBase64String(Utf16.GetBytes(name)).Replace('/', '-').Replace('+', '.');
+    }
+
     internal static string NewFile(string text, bool solo = false) =>
-        $"{(solo ? SoloPrefix : Prefix)}{Guid.NewGuid():N}_{Convert.ToHexString(Utf8.GetBytes(Validate(text)))}.save";
+        $"{(solo ? SoloPrefix : Prefix)}{Guid.NewGuid():N}_{EncodeTitle(text)}.save";
 
     internal static string? Origin(string file)
     {
@@ -65,7 +79,22 @@ internal static class RunFiles
         // A single zero is outside the even-length hex name encoding. It retains the
         // localized native-slot title without putting the active language into the path.
         if (imported && parts[2] == "0") return true;
-        try { name = Validate(Utf8.GetString(Convert.FromHexString(parts[2]))); }
+        try
+        {
+            string token = parts[2];
+            if (token.StartsWith('~'))
+            {
+                string decoded = Validate(Utf16.GetString(Convert.FromBase64String(token[1..].Replace('-', '/').Replace('.', '+'))));
+                if (EncodeTitle(decoded) != token) return false;
+                name = decoded;
+            }
+            else
+            {
+                string decoded = Validate(Utf8.GetString(Convert.FromHexString(token)));
+                if (decoded.Length > LegacyLimit) return false;
+                name = decoded;
+            }
+        }
         catch (Exception e) when (e is ArgumentException or FormatException) { return false; }
         return true;
     }

@@ -53,7 +53,8 @@ internal static class ImportChecks
             catch (TargetInvocationException e) when (e.InnerException is IOException) { return true; }
         }
         string blocked = Named("Blocked");
-        string free = Named("Free");
+        string longName = new string('界', 48);
+        string free = Named(longName);
         File.WriteAllText(PathOf(blocked), Payload(781,20));
         File.WriteAllText(PathOf(free), Payload(782,20));
         string Id(string file, int started) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
@@ -70,7 +71,10 @@ internal static class ImportChecks
         File.Delete(PathOf(occupied));
         File.Delete(PathOf(blocked));
         File.Delete(PathOf(free));
-        File.Delete(Directory.GetFiles(directory,"*"+Id(free,782)+"*.save").Single());
+        string importedLong = Directory.GetFiles(directory,"*"+Id(free,782)+"*.save").Single();
+        var copied = Slots(beta).Single(s => FileOf(s) == Path.GetFileName(importedLong));
+        Check((string?)copied.GetType().GetProperty("Name")!.GetValue(copied) == longName, "long imported title");
+        File.Delete(importedLong);
         int historyCalls = 0;
         history = _ => ++historyCalls == 1;
         Check(Failed(()=>Copy(true,()=> {

@@ -231,6 +231,7 @@ static void Run(string[] args)
     Directory.CreateDirectory(root);
     try
     {
+        NamingChecks.Run(assembly, Path.Combine(root, "naming"));
         ImportChecks.Run(assembly, game, Path.Combine(root, "import-profile"));
         var files = assembly.GetType("MultipleSaveGames.RunFiles", true)!;
         string Json(long start, string mode = "standard", bool custom = false) => JsonSerializer.Serialize(new {

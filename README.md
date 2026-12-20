@@ -8,6 +8,30 @@ A mod for Slay the Spire 2 that allows you to manage multiple independent save g
 
 This repository provides transparency and enables independent compilation, verification, and further development of the mod.
 
+## Save names (development build)
+
+When starting a new solo or hosted run, choose **Manual** (blank field), **Name suggestion** (editable) or **Automatic** (skip the dialog on future starts). You can edit the first name in all three modes. Start confirms the preference even if you leave character selection later. Cancel leaves it unset. Rename always opens the editor. Random chooses from the current language and run type, preferring unused names.
+
+The first naming dialog creates two local files in `user://MultipleSaveGames/`. On Windows Public Beta the offline test resolved this to `%APPDATA%\SlayTheSpire2\MultipleSaveGames\`. The files survive mod updates and apply across profiles and potentially multiple Steam accounts on the same OS account. The mod does not sync them. Main's physical path is unverified.
+
+Edit `settings.json` between dialogs. Keep `schemaVersion` at 1. Set `namingMode` to `"manual"`, `"suggested"`, `"automatic"` or JSON `null` to repeat setup. Invalid settings stay untouched and use manual entry with default names.
+
+```json
+{"schemaVersion":1,"namingMode":null,"namePool":"combined"}
+```
+
+`default` uses 216 localized names plus 20 more for hosts. `combined` adds your own. `custom` uses only your list, falling back to defaults if unavailable or empty. Edit `custom_save_names.txt` for all languages and both run types.
+
+```text
+# One name per line
+Another chance
+Last train
+```
+
+Use UTF-8 with or without BOM, or UTF-16 LE/BE with BOM. Blank lines and lines starting with # after trimming are ignored. Names must have 1–48 UTF-16 code units after trimming and no control characters. Exact duplicates count once.
+
+**Downgrades** — Older mods cannot discover slots created with names over 24 units and may ignore long rename aliases. Renaming never changes the underlying filename. Existing slots are not migrated.
+
 ## Build
 
 ### Prerequisites
@@ -99,14 +123,56 @@ If you use a custom Steam library location, navigate to the corresponding steama
 
 ```powershell
 Get-FileHash .\MultipleSaveGames.dll -Algorithm SHA256
-Get-FileHash .\MultipleSaveGames.pck -Algorithm SHA256
 Get-FileHash .\MultipleSaveGames.json -Algorithm SHA256
+Get-FileHash .\MultipleSaveGames.pck -Algorithm SHA256
 ```
 
 The calculated checksums can be compared with the published reference values.
 
 > [!NOTE]
 > An independent build may produce different checksums due to differences in compiler versions, game assemblies, or build environments. Byte-identical builds are currently not guaranteed.
+
+
+## The Save Game Naming Menu
+
+When using automatic name assignment for the first time, an in-game menu is displayed.\
+These settings can be changed later through the local configuration.
+
+You can also add your own custom names.
+
+The configuration file is located at:
+
+`%APPDATA%\SlayTheSpire2\MultipleSaveGames\settings.json`
+
+Press Win + R, enter `%APPDATA%\SlayTheSpire2\MultipleSaveGames` and open `settings.json` with a text editor. If the directory does not exist yet, start a new run first so that the mod can create the files.
+
+```json
+{
+  "schemaVersion": 1,
+  "namingMode": "suggested",
+  "namePool": "combined"
+}
+```
+
+The `namingMode` key determines how new runs are named:
+
+- "manual" – enter a name for every new run
+- "suggested" – receive a random name suggestion that you can edit
+- "automatic" – automatically assign a name to new runs and skip the naming dialog
+- null – the mod displays the naming mode selection again when starting the next new run
+
+`namePool` determines the source of the names:
+
+- "default" – localized default names
+- "combined" – default names and custom names
+- "custom" – custom names only. If the custom list is empty or cannot be read, the mod uses the default names.
+
+`schemaVersion` must remain set to 1. Make sure to use valid JSON and enclose string values in quotation marks. `null` must be written without quotation marks.
+
+### Custom Name Lists
+
+To add custom names, enter one name per line in `custom_save_names.txt` in the same directory.\
+The file must be saved using UTF-8 encoding. Empty lines and lines starting with # are ignored. Names must not exceed 48 UTF-16 code units after trimming leading and trailing whitespace and must not contain control characters.
 
 ## AI assistance
 

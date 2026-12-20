@@ -86,7 +86,8 @@ public static class Smoke
             bool isolatedPhase = phase is "import" or "import-legacy" or "regular-return" or "recover-host";
             var sp = isolatedPhase ? "" : Sentinel("MultipleSaveGamesSolo");
             var mp = isolatedPhase ? "" : Sentinel("MultipleSaveGames");
-            string? StartedSave() => Directory.EnumerateFiles(dir, "MultipleSaveGamesSolo_*_536D6F6B6520706C6179.save").SingleOrDefault();
+            string? StartedSave() => Directory.EnumerateFiles(dir, phase == "naming"
+                ? "MultipleSaveGamesSolo_*_~*.save" : "MultipleSaveGamesSolo_*_536D6F6B6520706C6179.save").SingleOrDefault();
             async Task Archive(NSubmenu menu)
             {
                 var card = menu.FindChild("MultipleSaveGames", true, false) as NSubmenuButton ?? throw new Exception("archive card missing");
@@ -101,8 +102,9 @@ public static class Smoke
             }
             Button Action(string key)
             {
-                string label = new LocString("main_menu_ui", "MSG." + key).GetRawText();
-                return stack.Peek()!.FindChildren("*", "Button", true, false).OfType<Button>().Single(b => b.IsVisibleInTree() && b.Text == label);
+                string label = new LocString("main_menu_ui", "MSG." + (key == "random" ? "randomHint" : key)).GetRawText();
+                return stack.Peek()!.FindChildren("*", "Button", true, false).OfType<Button>()
+                    .Single(b => b.IsVisibleInTree() && (b.Text == label || b.AccessibilityName == label));
             }
             if (phase == "recover-host")
             {
@@ -253,11 +255,25 @@ public static class Smoke
                 File.WriteAllText(Path.Combine(root,"smoke-result.txt"),"PASS beta import dialog, both native migrations, solo resume/write/abandon, independent history and unchanged source pairs and aliases");
                 tree.Quit(); return;
             }
+            bool naming = phase == "naming";
+            async Task Capture(string file)
+            {
+                if (!naming) return;
+                if (DisplayServer.GetName() == "headless") return;
+                await tree.ToSignal(tree.CreateTimer(2.5), SceneTreeTimer.SignalName.Timeout);
+                tree.Root.GetTexture().GetImage().SavePng(Path.Combine(root, file + ".png"));
+            }
             if (phase != "resume")
             {
                 await Archive(solo);
                 Action("rename").EmitSignal(Button.SignalName.Pressed);
                 var field = (LineEdit)stack.Peek()!.FindChildren("*","LineEdit",true,false).Single();
+                if (naming)
+                {
+                    await Capture("regular");
+                    Action("random").EmitSignal(Button.SignalName.Pressed);
+                    if (field.Text is "" or "Smoke") throw new Exception("rename random");
+                }
                 field.Text = "Smoke renamed";
                 Action("save").EmitSignal(Button.SignalName.Pressed);
                 await Until(() => Directory.Exists(Path.Combine(dir,"MultipleSaveGames")) && Directory.EnumerateFiles(Path.Combine(dir,"MultipleSaveGames"),"*.name").Any(), "rename");
@@ -275,7 +291,33 @@ public static class Smoke
                 await Frame();
                 standard.EmitSignal(NClickableControl.SignalName.Released, standard);
                 await Until(() => stack.Peek()?.GetType().Name == "ArchiveScreen", "standard name prompt");
-                ((LineEdit)stack.Peek()!.FindChildren("*","LineEdit",true,false).Single()).Text = "Smoke new";
+                var setup = (LineEdit)stack.Peek()!.FindChildren("*","LineEdit",true,false).Single();
+                var settings = ProjectSettings.GlobalizePath("user://MultipleSaveGames/settings.json");
+                if (naming)
+                {
+                    if (setup.Text != "") throw new Exception("manual default");
+                    Action("cancel").EmitSignal(Button.SignalName.Pressed);
+                    await Until(() => stack.Peek() == solo && standard.IsEnabled, "setup cancellation");
+                    await Frame();
+                    standard.EmitSignal(NClickableControl.SignalName.Released, standard);
+                    await Until(() => stack.Peek()?.GetType().Name == "ArchiveScreen", "reopen setup");
+                    setup = (LineEdit)stack.Peek()!.FindChildren("*","LineEdit",true,false).Single();
+                    Action("suggested").ButtonPressed = true;
+                    Action("suggested").EmitSignal(Button.SignalName.Pressed);
+                    if (setup.Text == "") throw new Exception("missing suggestion");
+                    Action("manual").ButtonPressed = true;
+                    Action("manual").EmitSignal(Button.SignalName.Pressed);
+                    if (setup.Text != "") throw new Exception("manual reset");
+                    Action("start").EmitSignal(Button.SignalName.Pressed);
+                    if (JsonDocument.Parse(File.ReadAllText(settings)).RootElement.GetProperty("namingMode").ValueKind != JsonValueKind.Null)
+                        throw new Exception("premature preference");
+                    Action("automatic").ButtonPressed = true;
+                    Action("automatic").EmitSignal(Button.SignalName.Pressed);
+                    await Capture("setup");
+                    File.WriteAllText(Path.Combine(Path.GetDirectoryName(settings)!, "custom_save_names.txt"), new string('ก', 48));
+                    File.WriteAllText(settings, """{"schemaVersion":1,"namePool":"custom"}""");
+                }
+                setup.Text = "Smoke new";
                 Action("start").EmitSignal(Button.SignalName.Pressed);
                 await Until(() => stack.Peek()?.GetType().Name == "NCharacterSelectScreen", "native character select");
                 stack.Pop();
@@ -306,9 +348,12 @@ public static class Smoke
                 NModalContainer.Instance?.Clear();
                 await Until(() => hostMode.IsEnabled && NModalContainer.Instance?.OpenModal == null, "native host mode ready");
                 hostMode.EmitSignal(NClickableControl.SignalName.Released, hostMode);
-                await Until(() => stack.Peek()?.GetType().Name == "ArchiveScreen", "host name");
-                ((LineEdit)stack.Peek()!.FindChildren("*","LineEdit",true,false).Single()).Text = "Smoke host";
-                Action("start").EmitSignal(Button.SignalName.Pressed);
+                if (!naming)
+                {
+                    await Until(() => stack.Peek()?.GetType().Name == "ArchiveScreen", "host name");
+                    ((LineEdit)stack.Peek()!.FindChildren("*","LineEdit",true,false).Single()).Text = "Smoke host";
+                    Action("start").EmitSignal(Button.SignalName.Pressed);
+                }
                 await Until(() => stack.Peek()?.GetType().Name == "NCharacterSelectScreen", "native host lobby");
                 stack.Pop();
                 await Frame(); await Frame();
@@ -323,14 +368,17 @@ public static class Smoke
                     NModalContainer.Instance?.OpenModal == null, "standard ready after cancellation");
                 for (int i = 0; i < 5; i++) await Frame();
                 newStandard.EmitSignal(NClickableControl.SignalName.Released, newStandard);
-                if (stack.Peek()?.GetType().Name != "ArchiveScreen")
+                if (!naming && stack.Peek()?.GetType().Name != "ArchiveScreen")
                 {
                     var mod = Type.GetType("MultipleSaveGames.Mod, MultipleSaveGames", true)!;
                     var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
                     throw new Exception($"Second setup failed: screen {stack.Peek()?.GetType().Name}, modal {NModalContainer.Instance?.OpenModal?.GetType().Name}, busy {mod.GetMethod("Busy",flags)!.Invoke(null,null)}, accepting {mod.GetField("accepting",flags)!.GetValue(null)}, connections {newStandard.GetSignalConnectionList(NClickableControl.SignalName.Released).Count}");
                 }
-                ((LineEdit)stack.Peek()!.FindChildren("*","LineEdit",true,false).Single()).Text = "Smoke play";
-                Action("start").EmitSignal(Button.SignalName.Pressed);
+                if (!naming)
+                {
+                    ((LineEdit)stack.Peek()!.FindChildren("*","LineEdit",true,false).Single()).Text = "Smoke play";
+                    Action("start").EmitSignal(Button.SignalName.Pressed);
+                }
                 await Until(() => stack.Peek()?.GetType().Name == "NCharacterSelectScreen", "second character select");
                 var embark = stack.Peek()!.GetNode<NConfirmButton>("ConfirmButton");
                 await Until(() => embark.IsEnabled, "embark enabled");
@@ -371,7 +419,9 @@ public static class Smoke
             await Frame();
             await Archive(solo);
             Action("rename").EmitSignal(Button.SignalName.Pressed);
-            ((LineEdit)stack.Peek()!.FindChildren("*","LineEdit",true,false).Single()).Text = "About to abandon";
+            var resumed = (LineEdit)stack.Peek()!.FindChildren("*","LineEdit",true,false).Single();
+            if (naming && resumed.Text != new string('ก', 48)) throw new Exception("long title lost");
+            resumed.Text = "About to abandon";
             Action("save").EmitSignal(Button.SignalName.Pressed);
             string aliases = Path.Combine(dir, "MultipleSaveGames");
             await Until(() => Directory.EnumerateFiles(aliases,"*.name").Count() == 2, "rename confirmed slot");

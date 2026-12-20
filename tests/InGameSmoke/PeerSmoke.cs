@@ -72,7 +72,9 @@ internal static class PeerSmoke
             }
             if (phase == "abandon")
             {
-                string selected = Directory.GetFiles(dir,"MultipleSaveGames_*_506565722072756E.save").Single();
+                string selected = Directory.GetFiles(dir,"MultipleSaveGames_*.save").Single();
+                if (Path.GetFileName(selected) != File.ReadAllText(Path.Combine(exchange,"new-host-identity")).Split('/')[0])
+                    throw new IOException("Wrong party before abandonment");
                 string otherSlot = Path.Combine(dir, "MultipleSaveGames_" + Guid.NewGuid().ToString("N") + "_4F74686572.save");
                 File.Copy(selected,otherSlot);
                 var otherBytes = File.ReadAllBytes(otherSlot);
@@ -115,7 +117,7 @@ internal static class PeerSmoke
                     await Frame();
                     standard.EmitSignal(NClickableControl.SignalName.Released, standard);
                     await Wait(() => stack.Peek()?.GetType().Name == "ArchiveScreen","host name prompt");
-                    ((LineEdit)stack.Peek()!.FindChildren("*","LineEdit",true,false).Single()).Text = "Peer run";
+                    ((LineEdit)stack.Peek()!.FindChildren("*","LineEdit",true,false).Single()).Text = "Peer run with a long party name";
                     Action("start").EmitSignal(Button.SignalName.Pressed);
                 }
                 else
